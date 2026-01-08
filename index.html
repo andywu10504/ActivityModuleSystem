@@ -33,11 +33,6 @@
 
     .table td { vertical-align: top; }
     .req-star { color:#dc3545; font-weight:700; margin-left:.25rem; }
-
-    /* ✅ 1) 流程表：內容/活動概況說明「間隔一樣」（兩欄同寬 + fixed layout） */
-    .flow-table { table-layout: fixed; }
-    .flow-col-content, .flow-col-overview { width: 22%; }
-    .flow-col-content, .flow-col-overview { white-space: normal; }
   </style>
 </head>
 
@@ -56,7 +51,7 @@
     <!-- 第二行：營隊 + CRUD -->
     <div class="row g-2 align-items-end mb-3">
       <div class="col-12">
-        <label class="form-label"><i class="fa-solid fa-campground me-1"></i>選擇營隊</label>
+        <label class="form-label"><i class="fa-solid fa-campground me-1"></i>營隊基本資料</label>
       </div>
       <div class="col-lg-6">
         <select id="campSelect" class="form-select"></select>
@@ -120,6 +115,7 @@
       <button id="btnExportSchedule" type="button" class="btn btn-outline-primary">
         <i class="fa-solid fa-calendar-days me-1"></i>日程表
       </button>
+      <!-- ✅ 新增：活動概況表 -->
       <button id="btnExportOverview" type="button" class="btn btn-outline-dark">
         <i class="fa-solid fa-clipboard-list me-1"></i>活動概況表
       </button>
@@ -339,7 +335,7 @@
 
             <div class="col-md-6">
               <label class="form-label">子名稱</label>
-              <input type="text" class="form-control" id="flowSubName" placeholder="例如：活動初體驗">
+              <input type="text" class="form-control" id="flowSubName" placeholder="例如：活動初體驗（可空白）">
             </div>
 
             <div class="col-md-6">
@@ -413,10 +409,12 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
         </div>
         <div class="modal-body">
-          <!-- ✅ 3) 移除 TSV：只留 CSV -->
           <div class="d-flex gap-2 mb-2 flex-wrap">
             <button id="btnDownloadCsv" type="button" class="btn btn-primary btn-sm">
               <i class="fa-solid fa-file-csv me-1"></i>下載 CSV
+            </button>
+            <button id="btnCopyTsv" type="button" class="btn btn-secondary btn-sm">
+              <i class="fa-solid fa-copy me-1"></i>複製 TSV
             </button>
           </div>
 
@@ -428,6 +426,8 @@
               <tbody id="exportTbody"></tbody>
             </table>
           </div>
+
+          <textarea id="exportText" class="form-control mt-3 mono" rows="6" readonly></textarea>
         </div>
       </div>
     </div>
@@ -439,10 +439,12 @@
 
   var storageKey = "activityModuleSystem.multiCamp.v7";
 
+  // ✅ 你要的器材清冊欄位（只留這些）
   var equipExportColumns = [
     "日期", "時間", "名稱", "子名稱",
     "器材名稱", "規格", "數量", "單位", "用途", "來源"
   ];
+
   var venueExportColumns = ["場地", "用途"];
   var scheduleExportColumns = ["日期", "時間", "名稱", "負責人", "場地"];
   var overviewExportColumns = ["名稱", "活動概況說明"];
@@ -499,20 +501,6 @@
       renderFlowByDate();
     });
     $("#btnSaveCamp").on("click", saveCampFromModal);
-
-    // ✅ 2) 新增營隊時：輸入開始日期 => 結束日期自動等於開始日期
-    $("#campStartDate").on("change input", function () {
-      var start = ($("#campStartDate").val() || "").trim();
-      if (!start) return;
-
-      var isNew = !($("#campId").val() || "").trim();
-      var end = ($("#campEndDate").val() || "").trim();
-
-      // 新增營隊：一律同步；編輯：只有 end 空白才同步，避免覆蓋使用者已改好的結束日
-      if (isNew || !end) {
-        $("#campEndDate").val(start);
-      }
-    });
 
     // 模組庫
     $("#btnOpenLibrary").on("click", function () {
@@ -597,6 +585,12 @@
       else if (exportMode === "schedule") downloadScheduleCsv();
       else downloadOverviewCsv();
     });
+    $("#btnCopyTsv").on("click", function () {
+      if (exportMode === "equip") copyEquipTsv();
+      else if (exportMode === "venue") copyVenueTsv();
+      else if (exportMode === "schedule") copyScheduleTsv();
+      else copyOverviewTsv();
+    });
   });
 
   // ====== 營隊選擇/基本資料 ======
@@ -646,13 +640,6 @@
     $("#campStartDate").val(camp ? (camp.startDate || "") : "");
     $("#campEndDate").val(camp ? (camp.endDate || "") : "");
     $("#campLocation").val(camp ? (camp.location || "") : "");
-
-    // ✅ 新增時：若已填 start，立刻同步 end
-    if (!camp) {
-      var s = ($("#campStartDate").val() || "").trim();
-      if (s) $("#campEndDate").val(s);
-    }
-
     campModal.show();
   }
 
@@ -662,9 +649,6 @@
     var startDate = ($("#campStartDate").val() || "").trim();
     var endDate = ($("#campEndDate").val() || "").trim();
     var location = ($("#campLocation").val() || "").trim();
-
-    // ✅ 若只有 startDate，有符合你要的「endDate = startDate」
-    if (startDate && !endDate) endDate = startDate;
 
     if (startDate && endDate && startDate > endDate) { alert("起日不可大於迄日"); return; }
 
@@ -762,35 +746,23 @@
       $card.append($head);
 
       var $tableWrap = $("<div class='table-responsive'></div>");
-      var $table = $("<table class='table table-sm table-hover align-middle mb-0 flow-table'></table>");
+      var $table = $("<table class='table table-sm table-hover align-middle mb-0'></table>");
 
       $table.append(
-        "<colgroup>"
-        + "<col style='width:40px'>"
-        + "<col style='width:110px'>"
-        + "<col style='width:160px'>"
-        + "<col style='width:140px'>"
-        + "<col class='flow-col-content'>"
-        + "<col class='flow-col-overview'>"
-        + "<col style='width:120px'>"
-        + "<col style='width:140px'>"
-        + "<col style='width:80px'>"
-        + "<col style='width:160px'>"
-        + "</colgroup>"
-        + "<thead class='table-light'>"
-        + "<tr>"
-        + "<th class='nowrap'>#</th>"
-        + "<th class='nowrap'>時間<span class='req-star'>*</span></th>"
-        + "<th>名稱<span class='req-star'>*</span></th>"
-        + "<th>子名稱</th>"
-        + "<th>內容</th>"
-        + "<th>活動概況說明<span class='req-star'>*</span></th>"
-        + "<th>負責人<span class='req-star'>*</span></th>"
-        + "<th>場地<span class='req-star'>*</span></th>"
-        + "<th class='nowrap'>器材數</th>"
-        + "<th class='nowrap'>操作</th>"
-        + "</tr>"
-        + "</thead>"
+        "<thead class='table-light'>" +
+        "<tr>" +
+        "<th class='nowrap'>#</th>" +
+        "<th class='nowrap'>時間<span class='req-star'>*</span></th>" +
+        "<th>名稱<span class='req-star'>*</span></th>" +
+        "<th>子名稱</th>" +
+        "<th>內容</th>" +
+        "<th>活動概況說明<span class='req-star'>*</span></th>" +
+        "<th>負責人<span class='req-star'>*</span></th>" +
+        "<th>場地<span class='req-star'>*</span></th>" +
+        "<th class='nowrap'>器材數</th>" +
+        "<th class='nowrap'>操作</th>" +
+        "</tr>" +
+        "</thead>"
       );
 
       var $tb = $("<tbody></tbody>");
@@ -1127,7 +1099,7 @@
     return JSON.parse(JSON.stringify(Array.isArray(equips) ? equips : []));
   }
 
-  // ====== 匯出：器材清冊 ======
+  // ====== ✅ 匯出：器材清冊（依你指定的 10 欄） ======
   function buildEquipExportRows() {
     var camp = getActiveCamp();
     if (!camp) return [];
@@ -1346,6 +1318,7 @@
 
     if (rows.length === 0) {
       $tb.append("<tr><td colspan='" + cols.length + "' class='text-center text-muted py-4'>目前沒有可匯出的資料</td></tr>");
+      $("#exportText").val("");
       exportModal.show();
       return;
     }
@@ -1356,6 +1329,7 @@
       $tb.append(tr);
     });
 
+    $("#exportText").val(toTsv(rows, cols));
     exportModal.show();
   }
 
@@ -1393,6 +1367,38 @@
     var filename = "活動概況表_" + safeFileName(camp ? (camp.name || "營隊") : "營隊") + "_" + formatDateTimeForFile(new Date()) + ".csv";
     var csv = "\uFEFF" + toCsv(rows, overviewExportColumns);
     downloadText(filename, csv, "text/csv;charset=utf-8");
+  }
+
+  function copyEquipTsv() {
+    var rows = buildEquipExportRows();
+    if (rows.length === 0) return;
+    copyToClipboard(toTsv(rows, equipExportColumns));
+  }
+
+  function copyVenueTsv() {
+    var rows = buildVenueExportRows();
+    if (rows.length === 0) return;
+    copyToClipboard(toTsv(rows, venueExportColumns));
+  }
+
+  function copyScheduleTsv() {
+    var rows = buildScheduleExportRows();
+    if (rows.length === 0) return;
+    copyToClipboard(toTsv(rows, scheduleExportColumns));
+  }
+
+  function copyOverviewTsv() {
+    var rows = buildOverviewExportRows();
+    if (rows.length === 0) return;
+    copyToClipboard(toTsv(rows, overviewExportColumns));
+  }
+
+  function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(function () {
+      alert("已複製，可直接貼到 Excel / Google Sheet");
+    }).catch(function () {
+      alert("複製失敗：可改用下方文字框手動全選複製。");
+    });
   }
 
   // ====== state / utils ======
@@ -1472,6 +1478,15 @@
     return lines.join("\r\n");
   }
 
+  function toTsv(rows, cols) {
+    var lines = [];
+    lines.push(cols.join("\t"));
+    rows.forEach(function (r) {
+      lines.push(cols.map(function (c) { return String(r[c] || "").replaceAll("\t", " "); }).join("\t"));
+    });
+    return lines.join("\n");
+  }
+
   function csvCell(v) {
     var s = String(v == null ? "" : v);
     var needQuote = s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r");
@@ -1535,12 +1550,12 @@
       id: newId("m"),
       name: "分站教育",
       subName: "活動初體驗",
-      content: "\n1.分組說明\n2.活動進行\n3.回收與集合",
-      overview: "分兩組進行活動",
-      owner: "吳宇樺",
-      place: "三樓講堂",
+      content: "分兩組進行活動\n（可寫多行）",
+      overview: "1.分組說明\n2.活動進行\n3.回收與集合",
+      owner: "童紫君",
+      place: "生態中心",
       equips: [
-        { equipName: "麥克風", spec: "MiPro,\n無線", qty: "1", unit: "支", purpose: "視聽組", source: "" }
+        { equipName: "麥克風", spec: "MiPro,\n無線", qty: "1", unit: "支", purpose: "事務組", source: "" }
       ]
     };
 
@@ -1548,9 +1563,10 @@
       id: newId("m"),
       name: "升旗",
       subName: "",
-      content: "1.升旗典禮開始\n2.主席就位\n3.唱國歌\n4.全體面向國旗\n5.升旗敬禮；禮畢；全體請覆位\n6.晨間講話\n7.禮成",
-      overview:"",
-      owner: "聯隊長",
+      content: "升旗典禮",
+      overview:
+        "1.升旗典禮開始\n2.主席就位\n3.唱國歌\n4.全體面向國旗\n5.升旗敬禮；禮畢；全體請覆位\n6.晨間講話\n7.禮成",
+      owner: "童紫君",
       place: "營集合場",
       equips: []
     };
@@ -1587,10 +1603,10 @@
       endTime: "09:10",
       name: "闖關活動",
       subName: "",
-      content: "第一段\n（可多行）",
+      content: "第一段",
       overview: "簡述第一段流程",
-      owner: "吳宇樺",
-      place: "三樓講堂",
+      owner: "童紫君",
+      place: "生態中心",
       equips: []
     });
     campA.flows.push({
@@ -1603,7 +1619,7 @@
       content: "第二段",
       overview: "簡述第二段流程",
       owner: "童紫君",
-      place: "生態中心",
+      place: "營集合場",
       equips: []
     });
 
