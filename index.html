@@ -1,0 +1,1631 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>活動模組系統</title>
+
+  <!-- Bootstrap 5.3.x -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <!-- jQuery 3.7.x -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <style>
+    body { background:#fff; }
+    .table thead th { white-space: nowrap; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .muted-hint { color:#6c757d; font-size:.9rem; }
+    .nowrap { white-space: nowrap; }
+    .section-card { border:1px solid #dee2e6; border-radius:.5rem; overflow:hidden; }
+    .section-head { background:#f8f9fa; padding:.5rem .75rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+    .section-title { font-weight:600; }
+
+    /* 器材：用 Bootstrap grid 排版 */
+    .equip-box { border:1px solid #dee2e6; border-radius:.5rem; overflow:hidden; }
+    .equip-head { background:#f8f9fa; padding:.5rem .75rem; }
+    .equip-head .col { font-size:.85rem; color:#6c757d; font-weight:600; }
+    .equip-row { padding:.5rem .75rem; border-top:1px solid #dee2e6; }
+    .equip-row:first-child { border-top:0; }
+    .equip-empty { padding:1rem; color:#6c757d; text-align:center; }
+
+    .table td { vertical-align: top; }
+    .req-star { color:#dc3545; font-weight:700; margin-left:.25rem; }
+
+    /* ✅ 1) 流程表：內容/活動概況說明「間隔一樣」（兩欄同寬 + fixed layout） */
+    .flow-table { table-layout: fixed; }
+    .flow-col-content, .flow-col-overview { width: 22%; }
+    .flow-col-content, .flow-col-overview { white-space: normal; }
+  </style>
+</head>
+
+<body>
+  <!-- Navbar (粗體) -->
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <span class="navbar-brand mb-0 h1 fw-bold">
+        <i class="fa-solid fa-cubes-stacked me-2"></i>活動模組系統
+      </span>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+
+    <!-- 第二行：營隊 + CRUD -->
+    <div class="row g-2 align-items-end mb-3">
+      <div class="col-12">
+        <label class="form-label"><i class="fa-solid fa-campground me-1"></i>選擇營隊</label>
+      </div>
+      <div class="col-lg-6">
+        <select id="campSelect" class="form-select"></select>
+      </div>
+      <div class="col-lg-6">
+        <div class="d-flex gap-2 justify-content-lg-end flex-wrap">
+          <button id="btnAddCamp" type="button" class="btn btn-primary">
+            <i class="fa-solid fa-plus me-1"></i>新增營隊
+          </button>
+          <button id="btnEditCamp" type="button" class="btn btn-secondary">
+            <i class="fa-solid fa-pen-to-square me-1"></i>編輯
+          </button>
+          <button id="btnDeleteCamp" type="button" class="btn btn-danger">
+            <i class="fa-solid fa-trash me-1"></i>刪除
+          </button>
+          <button id="btnReset" type="button" class="btn btn-warning">
+            <i class="fa-solid fa-rotate-left me-1"></i>清空資料
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第三行：營隊基本資料 -->
+    <div class="section-card mb-3">
+      <div class="section-head">
+        <div class="section-title"><i class="fa-solid fa-id-card me-1"></i>營隊基本資料</div>
+        <div class="muted-hint mono" id="campMeta"></div>
+      </div>
+      <div class="p-3">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="muted-hint">營隊名稱</div>
+            <div class="fw-semibold" id="campInfoName">-</div>
+          </div>
+          <div class="col-md-4">
+            <div class="muted-hint">日期</div>
+            <div class="fw-semibold mono" id="campInfoDate">-</div>
+          </div>
+          <div class="col-md-4">
+            <div class="muted-hint">地點</div>
+            <div class="fw-semibold" id="campInfoLocation">-</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第四行：功能按鈕 -->
+    <div class="d-flex gap-2 flex-wrap mb-3">
+      <button id="btnOpenLibrary" type="button" class="btn btn-dark">
+        <i class="fa-solid fa-box-archive me-1"></i>模組庫
+      </button>
+      <button id="btnAddFlow" type="button" class="btn btn-success">
+        <i class="fa-solid fa-plus me-1"></i>新增流程
+      </button>
+      <button id="btnExportEquip" type="button" class="btn btn-info">
+        <i class="fa-solid fa-toolbox me-1"></i>器材清冊
+      </button>
+      <button id="btnExportVenue" type="button" class="btn btn-light">
+        <i class="fa-solid fa-location-dot me-1"></i>場地清冊
+      </button>
+      <button id="btnExportSchedule" type="button" class="btn btn-outline-primary">
+        <i class="fa-solid fa-calendar-days me-1"></i>日程表
+      </button>
+      <button id="btnExportOverview" type="button" class="btn btn-outline-dark">
+        <i class="fa-solid fa-clipboard-list me-1"></i>活動概況表
+      </button>
+    </div>
+
+    <!-- 流程（日期切分） -->
+    <div id="flowByDateWrap"></div>
+  </div>
+
+  <!-- ========== 營隊 Modal（起日/迄日） ========== -->
+  <div class="modal fade" id="campModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-campground me-2"></i>營隊</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="campId" />
+          <div class="mb-3">
+            <label class="form-label">營隊名稱</label><span class="req-star">*</span>
+            <input type="text" class="form-control" id="campName" placeholder="例如：示範營隊A">
+          </div>
+
+          <div class="row g-3 mb-2">
+            <div class="col-6">
+              <label class="form-label">開始日期</label><span class="req-star">*</span>
+              <input type="date" class="form-control mono" id="campStartDate">
+            </div>
+            <div class="col-6">
+              <label class="form-label">結束日期</label><span class="req-star">*</span>
+              <input type="date" class="form-control mono" id="campEndDate">
+            </div>
+          </div>
+
+          <div class="mb-1">
+            <label class="form-label">地點</label><span class="req-star">*</span>
+            <input type="text" class="form-control" id="campLocation" placeholder="例如：教育部陽明山童軍露營場">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            <i class="fa-solid fa-xmark me-1"></i>取消
+          </button>
+          <button type="button" class="btn btn-primary" id="btnSaveCamp">
+            <i class="fa-solid fa-floppy-disk me-1"></i>儲存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 模組庫 Modal（含搜尋） ========== -->
+  <div class="modal fade" id="libraryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-box-archive me-2"></i>模組庫</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 align-items-center mb-2">
+            <div class="col-12 col-lg-auto">
+              <button id="btnAddModule" type="button" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus me-1"></i>新增模組
+              </button>
+            </div>
+            <div class="col-12 col-lg">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input id="librarySearch" type="text" class="form-control" placeholder="搜尋：名稱 / 子名稱 / 內容 / 活動概況說明 / 負責人 / 場地">
+                <button id="btnClearLibrarySearch" class="btn btn-outline-secondary" type="button">清除</button>
+              </div>
+            </div>
+            <div class="col-12 col-lg-auto">
+            </div>
+          </div>
+
+          <div class="table-responsive border rounded">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="nowrap">#</th>
+                  <th>名稱</th>
+                  <th>子名稱</th>
+                  <th>內容</th>
+                  <th>活動概況說明</th>
+                  <th>負責人</th>
+                  <th>場地</th>
+                  <th class="nowrap">器材數</th>
+                  <th class="nowrap">操作</th>
+                </tr>
+              </thead>
+              <tbody id="libraryTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 模組編輯 Modal（內容/活動概況說明 textarea） ========== -->
+  <div class="modal fade" id="moduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-puzzle-piece me-2"></i>模組</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="moduleId" />
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">名稱<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="moduleName" placeholder="例如：分站教育">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">子名稱</label>
+              <input type="text" class="form-control" id="moduleSubName" placeholder="例如：活動初體驗">
+            </div>
+
+            <div class="col-md-12">
+              <label class="form-label">內容</label>
+              <textarea class="form-control" id="moduleContent" rows="3" placeholder="例如：&#10;1.升旗典禮開始&#10;2.主席就位&#10;3.唱國歌"></textarea>
+            </div>
+
+            <div class="col-md-12">
+              <label class="form-label">活動概況說明<span class="req-star">*</span></label>
+              <textarea class="form-control" id="moduleOverview" rows="5"
+                placeholder="例如：分兩組進行活動"></textarea>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">負責人<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="moduleOwner" placeholder="例如：童紫君">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">場地<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="modulePlace" placeholder="例如：營集合場">
+            </div>
+          </div>
+
+          <hr class="my-4" />
+
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div>
+              <div class="fw-semibold"><i class="fa-solid fa-toolbox me-1"></i>器材</div>
+            </div>
+            <button id="btnAddModuleEquip" type="button" class="btn btn-success btn-sm">
+              <i class="fa-solid fa-plus me-1"></i>新增器材
+            </button>
+          </div>
+
+          <div class="equip-box">
+            <div class="equip-head">
+              <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-3">器材名稱</div>
+                <div class="col-12 col-md-2">規格</div>
+                <div class="col-6 col-md-1">數量</div>
+                <div class="col-6 col-md-1">單位</div>
+                <div class="col-12 col-md-2">用途</div>
+                <div class="col-12 col-md-2">來源</div>
+                <div class="col-12 col-md-1 text-md-end">操作</div>
+              </div>
+            </div>
+            <div id="moduleEquipList"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="me-auto muted-hint mono" id="moduleMeta"></div>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            <i class="fa-solid fa-xmark me-1"></i>取消
+          </button>
+          <button type="button" class="btn btn-primary" id="btnSaveModule">
+            <i class="fa-solid fa-floppy-disk me-1"></i>儲存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 新增/編輯流程 Modal（內容/活動概況說明 textarea） ========== -->
+  <div class="modal fade" id="flowModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fa-solid fa-diagram-project me-2"></i>流程項目</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="flowId" />
+
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">日期<span class="req-star">*</span></label>
+              <input type="date" class="form-control mono" id="flowDate">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">開始時間<span class="req-star">*</span></label>
+              <input type="time" class="form-control mono" id="flowStartTime">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">結束時間<span class="req-star">*</span></label>
+              <input type="time" class="form-control mono" id="flowEndTime">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label">套用模組</label>
+              <select id="flowModuleSelect" class="form-select"></select>
+            </div>
+
+            <div class="col-md-8">
+              <label class="form-label">名稱<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="flowName" placeholder="例如：分站教育">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">子名稱</label>
+              <input type="text" class="form-control" id="flowSubName" placeholder="例如：活動初體驗">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">內容</label>
+              <textarea class="form-control" id="flowContent" rows="3" placeholder="例如：&#10;1.升旗典禮開始&#10;2.主席就位&#10;3.唱國歌"></textarea>
+            </div>
+
+            <div class="col-md-12">
+              <label class="form-label">活動概況說明<span class="req-star">*</span></label>
+              <textarea class="form-control" id="flowOverview" rows="5"
+                placeholder="例如：分兩組進行活動"></textarea>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">負責人<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="flowOwner" placeholder="例如：童紫君">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">場地<span class="req-star">*</span></label>
+              <input type="text" class="form-control" id="flowPlace" placeholder="例如：營集合場">
+            </div>
+          </div>
+
+          <hr class="my-4" />
+
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div>
+              <div class="fw-semibold"><i class="fa-solid fa-toolbox me-1"></i>器材清單</div>
+            </div>
+            <button id="btnAddFlowEquip" type="button" class="btn btn-success btn-sm">
+              <i class="fa-solid fa-plus me-1"></i>新增器材
+            </button>
+          </div>
+
+          <div class="equip-box">
+            <div class="equip-head">
+              <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-3">器材名稱</div>
+                <div class="col-12 col-md-2">規格</div>
+                <div class="col-6 col-md-1">數量</div>
+                <div class="col-6 col-md-1">單位</div>
+                <div class="col-12 col-md-2">用途</div>
+                <div class="col-12 col-md-2">來源</div>
+                <div class="col-12 col-md-1 text-md-end">操作</div>
+              </div>
+            </div>
+            <div id="flowEquipList"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="me-auto muted-hint mono" id="flowMeta"></div>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            <i class="fa-solid fa-xmark me-1"></i>取消
+          </button>
+          <button type="button" class="btn btn-primary" id="btnSaveFlow">
+            <i class="fa-solid fa-floppy-disk me-1"></i>儲存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 匯出預覽 Modal（共用） ========== -->
+  <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="exportTitle"><i class="fa-solid fa-file-export me-2"></i>清冊預覽</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+        </div>
+        <div class="modal-body">
+          <!-- ✅ 3) 移除 TSV：只留 CSV -->
+          <div class="d-flex gap-2 mb-2 flex-wrap">
+            <button id="btnDownloadCsv" type="button" class="btn btn-primary btn-sm">
+              <i class="fa-solid fa-file-csv me-1"></i>下載 CSV
+            </button>
+          </div>
+
+          <div class="table-responsive border rounded">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr id="exportHeadRow"></tr>
+              </thead>
+              <tbody id="exportTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var storageKey = "activityModuleSystem.multiCamp.v7";
+
+  var equipExportColumns = [
+    "日期", "時間", "名稱", "子名稱",
+    "器材名稱", "規格", "數量", "單位", "用途", "來源"
+  ];
+  var venueExportColumns = ["場地", "用途"];
+  var scheduleExportColumns = ["日期", "時間", "名稱", "負責人", "場地"];
+  var overviewExportColumns = ["名稱", "活動概況說明"];
+
+  var state = loadState();
+
+  var campModal = new bootstrap.Modal(document.getElementById("campModal"));
+  var libraryModal = new bootstrap.Modal(document.getElementById("libraryModal"));
+  var moduleModal = new bootstrap.Modal(document.getElementById("moduleModal"));
+  var flowModal = new bootstrap.Modal(document.getElementById("flowModal"));
+  var exportModal = new bootstrap.Modal(document.getElementById("exportModal"));
+
+  var exportMode = "equip"; // "equip" | "venue" | "schedule" | "overview"
+  var librarySearchText = "";
+
+  if (!state.camps || state.camps.length === 0) {
+    seedDemo();
+    saveState();
+  }
+
+  $(document).ready(function () {
+    renderCampSelect();
+    renderCampInfo();
+    renderFlowByDate();
+
+    $("#btnReset").on("click", function () {
+      if (!confirm("確定要清空所有資料（所有營隊 + 模組庫 + 流程）？")) return;
+      state = { camps: [], modules: [], activeCampId: "" };
+      saveState();
+      renderCampSelect();
+      renderCampInfo();
+      renderFlowByDate();
+    });
+
+    $("#campSelect").on("change", function () {
+      state.activeCampId = $(this).val() || "";
+      saveState();
+      renderCampInfo();
+      renderFlowByDate();
+    });
+
+    // 營隊 CRUD
+    $("#btnAddCamp").on("click", function () { openCampModal(null); });
+    $("#btnEditCamp").on("click", function () { openCampModal(state.activeCampId); });
+    $("#btnDeleteCamp").on("click", function () {
+      var camp = getActiveCamp();
+      if (!camp) return;
+      if (!confirm("確定要刪除營隊：「" + (camp.name || "") + "」？")) return;
+      state.camps = state.camps.filter(function (c) { return c.id !== camp.id; });
+      state.activeCampId = (state.camps[0] ? state.camps[0].id : "");
+      saveState();
+      renderCampSelect();
+      renderCampInfo();
+      renderFlowByDate();
+    });
+    $("#btnSaveCamp").on("click", saveCampFromModal);
+
+    // ✅ 2) 新增營隊時：輸入開始日期 => 結束日期自動等於開始日期
+    $("#campStartDate").on("change input", function () {
+      var start = ($("#campStartDate").val() || "").trim();
+      if (!start) return;
+
+      var isNew = !($("#campId").val() || "").trim();
+      var end = ($("#campEndDate").val() || "").trim();
+
+      // 新增營隊：一律同步；編輯：只有 end 空白才同步，避免覆蓋使用者已改好的結束日
+      if (isNew || !end) {
+        $("#campEndDate").val(start);
+      }
+    });
+
+    // 模組庫
+    $("#btnOpenLibrary").on("click", function () {
+      $("#librarySearch").val(librarySearchText || "");
+      renderLibraryTable();
+      libraryModal.show();
+    });
+    $("#btnAddModule").on("click", function () { openModuleModal(null); });
+    $("#btnSaveModule").on("click", saveModuleFromModal);
+    $("#btnAddModuleEquip").on("click", function () { addEquipRow("#moduleEquipList"); });
+
+    $("#librarySearch").on("input", function () {
+      librarySearchText = ($(this).val() || "");
+      renderLibraryTable();
+    });
+    $("#btnClearLibrarySearch").on("click", function () {
+      librarySearchText = "";
+      $("#librarySearch").val("");
+      renderLibraryTable();
+    });
+
+    // 流程
+    $("#btnAddFlow").on("click", function () {
+      if (!getActiveCamp()) { alert("請先建立或選擇一個營隊。"); return; }
+      openFlowModal(null);
+    });
+    $("#btnSaveFlow").on("click", saveFlowFromModal);
+    $("#btnAddFlowEquip").on("click", function () { addEquipRow("#flowEquipList"); });
+
+    // 套用模組
+    $("#flowModuleSelect").on("change", function () {
+      var moduleId = $(this).val() || "";
+      if (!moduleId) return;
+      var m = state.modules.find(function (x) { return x.id === moduleId; });
+      if (!m) return;
+
+      $("#flowName").val(m.name || "");
+      $("#flowSubName").val(m.subName || "");
+      $("#flowContent").val(m.content || "");
+      $("#flowOverview").val(m.overview || "");
+      $("#flowOwner").val(m.owner || "");
+      $("#flowPlace").val(m.place || "");
+      renderEquipTable("#flowEquipList", deepCopyEquips(m.equips || []));
+    });
+
+    // 日期切分的表內操作（委派）
+    $("#flowByDateWrap").on("click", "[data-action='editFlow']", function () {
+      openFlowModal($(this).attr("data-id"));
+    });
+    $("#flowByDateWrap").on("click", "[data-action='deleteFlow']", function () {
+      var camp = getActiveCamp();
+      if (!camp) return;
+      var id = $(this).attr("data-id");
+      if (!confirm("確定刪除此流程？（包含器材）")) return;
+      camp.flows = (camp.flows || []).filter(function (s) { return s.id !== id; });
+      saveState();
+      renderFlowByDate();
+    });
+
+    // 模組庫表操作（委派）
+    $("#libraryTbody").on("click", "[data-action='editModule']", function () {
+      openModuleModal($(this).attr("data-id"));
+    });
+    $("#libraryTbody").on("click", "[data-action='deleteModule']", function () {
+      var id = $(this).attr("data-id");
+      if (!confirm("確定刪除此模組？（不影響已套用到營隊的流程副本）")) return;
+      state.modules = state.modules.filter(function (m) { return m.id !== id; });
+      saveState();
+      renderLibraryTable();
+      fillModuleSelect("#flowModuleSelect");
+    });
+
+    // 匯出
+    $("#btnExportEquip").on("click", function () { exportMode = "equip"; openExportModal(); });
+    $("#btnExportVenue").on("click", function () { exportMode = "venue"; openExportModal(); });
+    $("#btnExportSchedule").on("click", function () { exportMode = "schedule"; openExportModal(); });
+    $("#btnExportOverview").on("click", function () { exportMode = "overview"; openExportModal(); });
+
+    $("#btnDownloadCsv").on("click", function () {
+      if (exportMode === "equip") downloadEquipCsv();
+      else if (exportMode === "venue") downloadVenueCsv();
+      else if (exportMode === "schedule") downloadScheduleCsv();
+      else downloadOverviewCsv();
+    });
+  });
+
+  // ====== 營隊選擇/基本資料 ======
+  function renderCampSelect() {
+    var $sel = $("#campSelect");
+    $sel.empty();
+
+    if (!state.camps || state.camps.length === 0) {
+      $sel.append("<option value=''>尚無建立營隊</option>");
+      state.activeCampId = "";
+      saveState();
+      return;
+    }
+
+    if (!state.activeCampId || !state.camps.some(function (c) { return c.id === state.activeCampId; })) {
+      state.activeCampId = state.camps[0].id;
+      saveState();
+    }
+
+    state.camps.forEach(function (c) {
+      var opt = $("<option></option>").val(c.id).text(c.name || "(未命名營隊)");
+      if (c.id === state.activeCampId) opt.prop("selected", true);
+      $sel.append(opt);
+    });
+  }
+
+  function renderCampInfo() {
+    var camp = getActiveCamp();
+    if (!camp) {
+      $("#campInfoName").text("-");
+      $("#campInfoDate").text("-");
+      $("#campInfoLocation").text("-");
+      $("#campMeta").text("");
+      return;
+    }
+
+    $("#campInfoName").text(camp.name || "");
+    $("#campInfoDate").text(formatCampDateRange(camp.startDate, camp.endDate));
+    $("#campInfoLocation").text(camp.location || "");
+    $("#campMeta").text("id=" + camp.id);
+  }
+
+  function openCampModal(id) {
+    var camp = id ? state.camps.find(function (c) { return c.id === id; }) : null;
+    $("#campId").val(camp ? camp.id : "");
+    $("#campName").val(camp ? (camp.name || "") : "");
+    $("#campStartDate").val(camp ? (camp.startDate || "") : "");
+    $("#campEndDate").val(camp ? (camp.endDate || "") : "");
+    $("#campLocation").val(camp ? (camp.location || "") : "");
+
+    // ✅ 新增時：若已填 start，立刻同步 end
+    if (!camp) {
+      var s = ($("#campStartDate").val() || "").trim();
+      if (s) $("#campEndDate").val(s);
+    }
+
+    campModal.show();
+  }
+
+  function saveCampFromModal() {
+    var id = ($("#campId").val() || "").trim();
+    var name = ($("#campName").val() || "").trim();
+    var startDate = ($("#campStartDate").val() || "").trim();
+    var endDate = ($("#campEndDate").val() || "").trim();
+    var location = ($("#campLocation").val() || "").trim();
+
+    // ✅ 若只有 startDate，有符合你要的「endDate = startDate」
+    if (startDate && !endDate) endDate = startDate;
+
+    if (startDate && endDate && startDate > endDate) { alert("起日不可大於迄日"); return; }
+
+    if (!id) {
+      var c = { id: newId("c"), name: name, startDate: startDate, endDate: endDate, location: location, flows: [] };
+      state.camps.push(c);
+      state.activeCampId = c.id;
+    } else {
+      var camp = state.camps.find(function (x) { return x.id === id; });
+      if (camp) { camp.name = name; camp.startDate = startDate; camp.endDate = endDate; camp.location = location; }
+    }
+
+    saveState();
+    campModal.hide();
+    renderCampSelect();
+    renderCampInfo();
+    renderFlowByDate();
+  }
+
+  function formatCampDateRange(startDate, endDate) {
+    var s = (startDate || "").trim();
+    var e = (endDate || "").trim();
+    if (s && e) return s + "~" + e;
+    if (s && !e) return s + "~" + s;
+    if (!s && e) return e + "~" + e;
+    return "";
+  }
+
+  // ====== 流程：日期切分 ======
+  function renderFlowByDate() {
+    var camp = getActiveCamp();
+    var $wrap = $("#flowByDateWrap");
+    $wrap.empty();
+
+    if (!camp) { $wrap.append("<div class='text-center text-muted py-4'>請先新增營隊</div>"); return; }
+
+    var flows = Array.isArray(camp.flows) ? camp.flows.slice() : [];
+    if (flows.length === 0) { $wrap.append("<div class='text-center text-muted py-4'>此營隊尚無流程</div>"); return; }
+
+    var groups = {};
+    flows.forEach(function (s) {
+      var d = (s.date || "").trim();
+      if (!d) d = "未指定日期";
+      groups[d] = groups[d] || [];
+      groups[d].push(s);
+    });
+
+    var keys = Object.keys(groups);
+    keys.sort(function (a, b) {
+      var aNull = (a === "未指定日期"), bNull = (b === "未指定日期");
+      if (aNull && !bNull) return 1;
+      if (!aNull && bNull) return -1;
+
+      var da = normalizeDateKey(a);
+      var db = normalizeDateKey(b);
+      var aBad = (da === null), bBad = (db === null);
+      if (aBad && !bBad) return 1;
+      if (!aBad && bBad) return -1;
+      if (!aBad && !bBad) {
+        if (da < db) return -1;
+        if (da > db) return 1;
+      }
+      return String(a).localeCompare(String(b));
+    });
+
+    keys.forEach(function (dateKey) {
+      var list = groups[dateKey];
+
+      list.sort(function (a, b) {
+        var ta = toSortableTime(a.startTime);
+        var tb = toSortableTime(b.startTime);
+        var aBad = (ta === null), bBad = (tb === null);
+        if (aBad && !bBad) return 1;
+        if (!aBad && bBad) return -1;
+        if (!aBad && !bBad) {
+          if (ta < tb) return -1;
+          if (ta > tb) return 1;
+        }
+        var ea = toSortableTime(a.endTime);
+        var eb = toSortableTime(b.endTime);
+        var eaBad = (ea === null), ebBad = (eb === null);
+        if (eaBad && !ebBad) return 1;
+        if (!eaBad && ebBad) return -1;
+        if (!eaBad && !ebBad) {
+          if (ea < eb) return -1;
+          if (ea > eb) return 1;
+        }
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
+
+      var $card = $("<div class='section-card mb-3'></div>");
+      var $head = $("<div class='section-head'></div>");
+      $head.append("<div class='section-title mono'><i class='fa-regular fa-calendar me-2'></i>" + escHtml(dateKey) + "</div>");
+      $head.append("<div class='muted-hint'>共 " + list.length + " 項</div>");
+      $card.append($head);
+
+      var $tableWrap = $("<div class='table-responsive'></div>");
+      var $table = $("<table class='table table-sm table-hover align-middle mb-0 flow-table'></table>");
+
+      $table.append(
+        "<colgroup>"
+        + "<col style='width:40px'>"
+        + "<col style='width:110px'>"
+        + "<col style='width:160px'>"
+        + "<col style='width:140px'>"
+        + "<col class='flow-col-content'>"
+        + "<col class='flow-col-overview'>"
+        + "<col style='width:120px'>"
+        + "<col style='width:140px'>"
+        + "<col style='width:80px'>"
+        + "<col style='width:160px'>"
+        + "</colgroup>"
+        + "<thead class='table-light'>"
+        + "<tr>"
+        + "<th class='nowrap'>#</th>"
+        + "<th class='nowrap'>時間<span class='req-star'>*</span></th>"
+        + "<th>名稱<span class='req-star'>*</span></th>"
+        + "<th>子名稱</th>"
+        + "<th>內容</th>"
+        + "<th>活動概況說明<span class='req-star'>*</span></th>"
+        + "<th>負責人<span class='req-star'>*</span></th>"
+        + "<th>場地<span class='req-star'>*</span></th>"
+        + "<th class='nowrap'>器材數</th>"
+        + "<th class='nowrap'>操作</th>"
+        + "</tr>"
+        + "</thead>"
+      );
+
+      var $tb = $("<tbody></tbody>");
+      list.forEach(function (s, idx) {
+        var equipCount = (s.equips && s.equips.length) ? s.equips.length : 0;
+        var tr = $("<tr></tr>");
+        tr.append($("<td class='text-muted'></td>").text(idx + 1));
+        tr.append($("<td class='mono nowrap'></td>").text(formatTimeRange(s.startTime, s.endTime)));
+        tr.append($("<td></td>").text(s.name || ""));
+        tr.append($("<td></td>").text(s.subName || ""));
+        tr.append($("<td></td>").html(textToHtmlWithBr(s.content || "")));
+        tr.append($("<td></td>").html(textToHtmlWithBr(s.overview || "")));
+        tr.append($("<td></td>").text(s.owner || ""));
+        tr.append($("<td></td>").text(s.place || ""));
+        tr.append($("<td class='nowrap'></td>").text(equipCount));
+
+        var actions = $("<td class='nowrap'></td>");
+        actions.append(
+          "<button type='button' class='btn btn-primary btn-sm me-1' data-action='editFlow' data-id='" + escAttr(s.id) + "'>" +
+          "<i class='fa-solid fa-pen-to-square me-1'></i>編輯</button>"
+        );
+        actions.append(
+          "<button type='button' class='btn btn-danger btn-sm' data-action='deleteFlow' data-id='" + escAttr(s.id) + "'>" +
+          "<i class='fa-solid fa-trash me-1'></i>刪除</button>"
+        );
+        tr.append(actions);
+
+        $tb.append(tr);
+      });
+
+      $table.append($tb);
+      $tableWrap.append($table);
+      $card.append($tableWrap);
+      $wrap.append($card);
+    });
+  }
+
+  function normalizeDateKey(s) {
+    var t = (s || "").trim();
+    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return null;
+    var y = m[1], mo = pad2(parseInt(m[2], 10)), d = pad2(parseInt(m[3], 10));
+    return y + "-" + mo + "-" + d;
+  }
+
+  function toSortableTime(text) {
+    var t = (text || "").trim();
+    if (!t) return null;
+    var m = t.match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    var h = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+    if (h < 0 || h > 23 || mm < 0 || mm > 59) return null;
+    return pad2(h) + ":" + pad2(mm);
+  }
+
+  // ====== 模組庫（含搜尋） ======
+  function renderLibraryTable() {
+    var $tb = $("#libraryTbody");
+    $tb.empty();
+
+    if (!state.modules || state.modules.length === 0) {
+      $tb.append("<tr><td colspan='9' class='text-center text-muted py-4'>尚無模組</td></tr>");
+      return;
+    }
+
+    var q = (librarySearchText || "").trim().toLowerCase();
+    var list = state.modules.slice();
+
+    if (q) {
+      list = list.filter(function (m) {
+        var hay = [m.name, m.subName, m.content, m.overview, m.owner, m.place]
+          .map(function (x) { return String(x || ""); }).join(" ").toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+
+    if (list.length === 0) {
+      $tb.append("<tr><td colspan='9' class='text-center text-muted py-4'>沒有符合的模組</td></tr>");
+      return;
+    }
+
+    list.forEach(function (m, idx) {
+      var equipCount = (m.equips && m.equips.length) ? m.equips.length : 0;
+
+      var tr = $("<tr></tr>");
+      tr.append($("<td class='text-muted'></td>").text(idx + 1));
+      tr.append($("<td></td>").text(m.name || ""));
+      tr.append($("<td></td>").text(m.subName || ""));
+      tr.append($("<td></td>").html(textToHtmlWithBr(m.content || "")));
+      tr.append($("<td></td>").html(textToHtmlWithBr(m.overview || "")));
+      tr.append($("<td></td>").text(m.owner || ""));
+      tr.append($("<td></td>").text(m.place || ""));
+      tr.append($("<td class='nowrap'></td>").text(equipCount));
+
+      var actions = $("<td class='nowrap'></td>");
+      actions.append(
+        "<button type='button' class='btn btn-primary btn-sm me-1' data-action='editModule' data-id='" + escAttr(m.id) + "'>" +
+        "<i class='fa-solid fa-pen-to-square me-1'></i>編輯</button>"
+      );
+      actions.append(
+        "<button type='button' class='btn btn-danger btn-sm' data-action='deleteModule' data-id='" + escAttr(m.id) + "'>" +
+        "<i class='fa-solid fa-trash me-1'></i>刪除</button>"
+      );
+      tr.append(actions);
+
+      $tb.append(tr);
+    });
+  }
+
+  function openModuleModal(id) {
+    var m = id ? state.modules.find(function (x) { return x.id === id; }) : null;
+
+    $("#moduleId").val(m ? m.id : "");
+    $("#moduleName").val(m ? (m.name || "") : "");
+    $("#moduleSubName").val(m ? (m.subName || "") : "");
+    $("#moduleContent").val(m ? (m.content || "") : "");
+    $("#moduleOverview").val(m ? (m.overview || "") : "");
+    $("#moduleOwner").val(m ? (m.owner || "") : "");
+    $("#modulePlace").val(m ? (m.place || "") : "");
+
+    renderEquipTable("#moduleEquipList", deepCopyEquips(m ? (m.equips || []) : []));
+    $("#moduleMeta").text(m ? ("id=" + m.id) : "新模組（尚未建立 id）");
+    moduleModal.show();
+  }
+
+  function saveModuleFromModal() {
+    var id = ($("#moduleId").val() || "").trim();
+    var m = {
+      id: id || newId("m"),
+      name: ($("#moduleName").val() || "").trim(),
+      subName: ($("#moduleSubName").val() || "").trim(),
+      content: ($("#moduleContent").val() || "").trim(),
+      overview: ($("#moduleOverview").val() || "").trim(),
+      owner: ($("#moduleOwner").val() || "").trim(),
+      place: ($("#modulePlace").val() || "").trim(),
+      equips: readEquipList("#moduleEquipList")
+    };
+
+    if (!id) {
+      state.modules.push(m);
+    } else {
+      var idx = state.modules.findIndex(function (x) { return x.id === id; });
+      if (idx >= 0) state.modules[idx] = m;
+      else state.modules.push(m);
+    }
+
+    saveState();
+    moduleModal.hide();
+    renderLibraryTable();
+    fillModuleSelect("#flowModuleSelect");
+  }
+
+  // ====== 流程 Modal ======
+  function openFlowModal(id) {
+    var camp = getActiveCamp();
+    if (!camp) return;
+
+    fillModuleSelect("#flowModuleSelect");
+    var s = id ? (camp.flows || []).find(function (x) { return x.id === id; }) : null;
+
+    $("#flowId").val(s ? s.id : "");
+
+    var defaultDate = "";
+    if (!s) {
+      defaultDate = (camp && camp.startDate) ? String(camp.startDate || "").trim() : "";
+    }
+    $("#flowDate").val(s ? (s.date || "") : defaultDate);
+
+    $("#flowStartTime").val(s ? (s.startTime || "") : "");
+    $("#flowEndTime").val(s ? (s.endTime || "") : "");
+    $("#flowModuleSelect").val("");
+
+    $("#flowName").val(s ? (s.name || "") : "");
+    $("#flowSubName").val(s ? (s.subName || "") : "");
+    $("#flowContent").val(s ? (s.content || "") : "");
+    $("#flowOverview").val(s ? (s.overview || "") : "");
+    $("#flowOwner").val(s ? (s.owner || "") : "");
+    $("#flowPlace").val(s ? (s.place || "") : "");
+
+    renderEquipTable("#flowEquipList", deepCopyEquips(s ? (s.equips || []) : []));
+    $("#flowMeta").text(s ? ("id=" + s.id) : "新流程（尚未建立 id）");
+
+    flowModal.show();
+  }
+
+  function saveFlowFromModal() {
+    var camp = getActiveCamp();
+    if (!camp) return;
+
+    var id = ($("#flowId").val() || "").trim();
+    var date = ($("#flowDate").val() || "").trim();
+    var startTime = ($("#flowStartTime").val() || "").trim();
+    var endTime = ($("#flowEndTime").val() || "").trim();
+
+    if (startTime && !toSortableTime(startTime)) { alert("開始時間格式不正確"); return; }
+    if (endTime && !toSortableTime(endTime)) { alert("結束時間格式不正確"); return; }
+
+    var s = {
+      id: id || newId("s"),
+      date: date,
+      startTime: startTime,
+      endTime: endTime,
+      name: ($("#flowName").val() || "").trim(),
+      subName: ($("#flowSubName").val() || "").trim(),
+      content: ($("#flowContent").val() || "").trim(),
+      overview: ($("#flowOverview").val() || "").trim(),
+      owner: ($("#flowOwner").val() || "").trim(),
+      place: ($("#flowPlace").val() || "").trim(),
+      equips: readEquipList("#flowEquipList")
+    };
+
+    camp.flows = Array.isArray(camp.flows) ? camp.flows : [];
+    if (!id) {
+      camp.flows.push(s);
+    } else {
+      var idx = camp.flows.findIndex(function (x) { return x.id === id; });
+      if (idx >= 0) camp.flows[idx] = s;
+      else camp.flows.push(migrateFlowIfNeeded(s));
+    }
+
+    saveState();
+    flowModal.hide();
+    renderFlowByDate();
+  }
+
+  function fillModuleSelect(selector) {
+    var $sel = $(selector);
+    $sel.empty();
+    $sel.append("<option value=''>不套用模組</option>");
+    (state.modules || []).forEach(function (m) {
+      var label = (m.name || "(未命名)") + (m.subName ? (" / " + m.subName) : "") + (m.content ? (" / " + oneLine(m.content)) : "");
+      $sel.append($("<option></option>").val(m.id).text(label));
+    });
+  }
+
+  function oneLine(s) {
+    return String(s || "").replace(/\r?\n/g, " ").trim();
+  }
+
+  // ====== 器材（Bootstrap Grid 版本） ======
+  function renderEquipTable(listSelector, equips) {
+    var $list = $(listSelector);
+    $list.empty();
+
+    var list = Array.isArray(equips) ? equips : [];
+    if (list.length === 0) {
+      $list.append("<div class='equip-empty'>尚無器材</div>");
+      return;
+    }
+
+    list.forEach(function (e, idx) {
+      $list.append(buildEquipItem(idx + 1, e));
+    });
+  }
+
+  function addEquipRow(listSelector) {
+    var $list = $(listSelector);
+    if ($list.find(".equip-empty").length) $list.empty();
+
+    var idx = $list.find(".equip-row").length + 1;
+    $list.append(buildEquipItem(idx, { equipName:"", spec:"", qty:"", unit:"", purpose:"", source:"" }));
+  }
+
+  function buildEquipItem(no, e) {
+    var $row = $("<div class='equip-row'></div>");
+    var $grid = $("<div class='row g-2 align-items-center'></div>");
+
+    $grid.append($("<div class='col-12 col-md-3'></div>").append(inputCell("equipName", e.equipName)));
+    $grid.append($("<div class='col-12 col-md-2'></div>").append(textareaCell("spec", e.spec, 2)));
+    $grid.append($("<div class='col-6 col-md-1'></div>").append(inputCell("qty", e.qty)));
+    $grid.append($("<div class='col-6 col-md-1'></div>").append(inputCell("unit", e.unit)));
+    $grid.append($("<div class='col-12 col-md-2'></div>").append(inputCell("purpose", e.purpose)));
+    $grid.append($("<div class='col-12 col-md-2'></div>").append(inputCell("source", e.source)));
+
+    var $op = $("<div class='col-12 col-md-1 text-md-end'></div>");
+    $op.append("<button type='button' class='btn btn-danger btn-sm' data-action='removeEquip'><i class='fa-solid fa-trash me-1'></i>刪除</button>");
+    $grid.append($op);
+
+    $row.append("<div class='text-muted small mb-1'>#" + no + "</div>");
+    $row.append($grid);
+
+    $row.on("click", "[data-action='removeEquip']", function () {
+      var $list = $row.closest("#moduleEquipList, #flowEquipList");
+      $row.remove();
+      reindexEquipItems($list);
+      if ($list.find(".equip-row").length === 0) {
+        $list.append("<div class='equip-empty'>尚無器材</div>");
+      }
+    });
+
+    return $row;
+  }
+
+  function reindexEquipItems($list) {
+    $list.find(".equip-row").each(function (i) {
+      $(this).find(".text-muted.small").first().text("#" + (i + 1));
+    });
+  }
+
+  function inputCell(key, value) {
+    return $("<input class='form-control form-control-sm' />")
+      .attr("data-key", key)
+      .val((value == null) ? "" : String(value));
+  }
+
+  function textareaCell(key, value, rows) {
+    return $("<textarea class='form-control form-control-sm'></textarea>")
+      .attr("data-key", key)
+      .attr("rows", String(rows || 2))
+      .val((value == null) ? "" : String(value));
+  }
+
+  function readEquipList(listSelector) {
+    var equips = [];
+    var $list = $(listSelector);
+
+    $list.find(".equip-row").each(function () {
+      var $row = $(this);
+      var e = { equipName:"", spec:"", qty:"", unit:"", purpose:"", source:"" };
+
+      $row.find("input[data-key], textarea[data-key]").each(function () {
+        var k = $(this).attr("data-key");
+        e[k] = ($(this).val() || "").trim();
+      });
+
+      var allEmpty = !e.equipName && !e.spec && !e.qty && !e.unit && !e.purpose && !e.source;
+      if (!allEmpty) equips.push(e);
+    });
+
+    return equips;
+  }
+
+  function deepCopyEquips(equips) {
+    return JSON.parse(JSON.stringify(Array.isArray(equips) ? equips : []));
+  }
+
+  // ====== 匯出：器材清冊 ======
+  function buildEquipExportRows() {
+    var camp = getActiveCamp();
+    if (!camp) return [];
+
+    var flows = Array.isArray(camp.flows) ? camp.flows.slice() : [];
+
+    flows.sort(function (a, b) {
+      var da = normalizeDateKey(a.date) || "9999-99-99";
+      var db = normalizeDateKey(b.date) || "9999-99-99";
+      if (da < db) return -1;
+      if (da > db) return 1;
+
+      var ta = toSortableTime(a.startTime);
+      var tb = toSortableTime(b.startTime);
+      var aBad = (ta === null), bBad = (tb === null);
+      if (aBad && !bBad) return 1;
+      if (!aBad && bBad) return -1;
+      if (!aBad && !bBad) {
+        if (ta < tb) return -1;
+        if (ta > tb) return 1;
+      }
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
+
+    var rows = [];
+    flows.forEach(function (s) {
+      var equips = Array.isArray(s.equips) ? s.equips : [];
+      if (equips.length === 0) return;
+
+      var timeRange = formatTimeRange(s.startTime, s.endTime);
+
+      equips.forEach(function (e) {
+        rows.push({
+          "日期": (s.date || ""),
+          "時間": timeRange,
+          "名稱": (s.name || ""),
+          "子名稱": (s.subName || ""),
+          "器材名稱": (e.equipName || ""),
+          "規格": (e.spec || ""),
+          "數量": (e.qty || ""),
+          "單位": (e.unit || ""),
+          "用途": (e.purpose || ""),
+          "來源": (e.source || "")
+        });
+      });
+    });
+
+    return rows;
+  }
+
+  // ====== 匯出：場地清冊 ======
+  function buildVenueExportRows() {
+    var camp = getActiveCamp();
+    if (!camp) return [];
+
+    var flows = Array.isArray(camp.flows) ? camp.flows : [];
+    var map = {}; // place -> { usageName:true }
+
+    flows.forEach(function (s) {
+      var place = (s.place || "").trim();
+      if (!place) return;
+
+      var usage = buildVenueUsageName(s);
+      if (!usage) return;
+
+      map[place] = map[place] || {};
+      map[place][usage] = true;
+    });
+
+    var places = Object.keys(map).sort(function (a, b) { return a.localeCompare(b); });
+    var rows = [];
+
+    places.forEach(function (p) {
+      var usages = Object.keys(map[p]).sort(function (a, b) { return a.localeCompare(b); });
+      rows.push({ "場地": p, "用途": usages.join("；") });
+    });
+
+    return rows;
+  }
+
+  function buildVenueUsageName(s) {
+    return (s && s.name) ? String(s.name || "").trim() : "";
+  }
+
+  // ====== 匯出：日程表 ======
+  function buildScheduleExportRows() {
+    var camp = getActiveCamp();
+    if (!camp) return [];
+
+    var flows = Array.isArray(camp.flows) ? camp.flows.slice() : [];
+    var map = {}; // key -> { date, name, owner, place, minStart, maxEnd }
+
+    flows.forEach(function (s) {
+      var date = (s.date || "").trim();
+      var name = (s.name || "").trim();
+      if (!date && !name) return;
+
+      var key = (date || "未指定日期") + "||" + (name || "(未命名)");
+      var startT = toSortableTime(s.startTime);
+      var endT = toSortableTime(s.endTime);
+
+      if (!map[key]) {
+        map[key] = {
+          date: date || "未指定日期",
+          name: name || "(未命名)",
+          owner: (s.owner || "").trim(),
+          place: (s.place || "").trim(),
+          minStart: startT,
+          maxEnd: endT
+        };
+      } else {
+        if (!map[key].owner && (s.owner || "").trim()) map[key].owner = (s.owner || "").trim();
+        if (!map[key].place && (s.place || "").trim()) map[key].place = (s.place || "").trim();
+
+        if (startT) {
+          if (!map[key].minStart || startT < map[key].minStart) map[key].minStart = startT;
+        }
+        if (endT) {
+          if (!map[key].maxEnd || endT > map[key].maxEnd) map[key].maxEnd = endT;
+        }
+      }
+    });
+
+    var items = Object.keys(map).map(function (k) {
+      var it = map[k];
+      var timeRange = formatTimeRangeStrict(it.minStart, it.maxEnd);
+      return {
+        "日期": it.date,
+        "時間": timeRange,
+        "名稱": it.name,
+        "負責人": it.owner || "",
+        "場地": it.place || "",
+        _sortDate: normalizeDateKey(it.date) || "9999-99-99",
+        _sortTime: it.minStart || "99:99"
+      };
+    });
+
+    items.sort(function (a, b) {
+      if (a._sortDate < b._sortDate) return -1;
+      if (a._sortDate > b._sortDate) return 1;
+      if (a._sortTime < b._sortTime) return -1;
+      if (a._sortTime > b._sortTime) return 1;
+      return String(a["名稱"] || "").localeCompare(String(b["名稱"] || ""));
+    });
+
+    return items.map(function (x) {
+      return {
+        "日期": x["日期"],
+        "時間": x["時間"],
+        "名稱": x["名稱"],
+        "負責人": x["負責人"],
+        "場地": x["場地"]
+      };
+    });
+  }
+
+  function formatTimeRangeStrict(minStart, maxEnd) {
+    var s = (minStart || "").trim();
+    var e = (maxEnd || "").trim();
+    if (s && e) return s + "-" + e;
+    if (s && !e) return s;
+    if (!s && e) return e;
+    return "";
+  }
+
+  // ====== 匯出：活動概況表 ======
+  function buildOverviewExportRows() {
+    var camp = getActiveCamp();
+    if (!camp) return [];
+
+    var flows = Array.isArray(camp.flows) ? camp.flows.slice() : [];
+
+    flows.sort(function (a, b) {
+      var da = normalizeDateKey(a.date) || "9999-99-99";
+      var db = normalizeDateKey(b.date) || "9999-99-99";
+      if (da < db) return -1;
+      if (da > db) return 1;
+
+      var ta = toSortableTime(a.startTime) || "99:99";
+      var tb = toSortableTime(b.startTime) || "99:99";
+      if (ta < tb) return -1;
+      if (ta > tb) return 1;
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
+
+    return flows.map(function (s) {
+      return {
+        "名稱": (s.name || ""),
+        "活動概況說明": (s.overview || "")
+      };
+    });
+  }
+
+  // ====== 匯出預覽（共用） ======
+  function openExportModal() {
+    var rows, cols;
+
+    if (exportMode === "equip") { rows = buildEquipExportRows(); cols = equipExportColumns; }
+    else if (exportMode === "venue") { rows = buildVenueExportRows(); cols = venueExportColumns; }
+    else if (exportMode === "schedule") { rows = buildScheduleExportRows(); cols = scheduleExportColumns; }
+    else { rows = buildOverviewExportRows(); cols = overviewExportColumns; }
+
+    $("#exportTitle").html(
+      exportMode === "equip" ? "<i class='fa-solid fa-toolbox me-2'></i>預覽器材清冊"
+      : exportMode === "venue" ? "<i class='fa-solid fa-location-dot me-2'></i>預覽場地清冊"
+      : exportMode === "schedule" ? "<i class='fa-solid fa-calendar-days me-2'></i>預覽日程表"
+      : "<i class='fa-solid fa-clipboard-list me-2'></i>預覽活動概況表"
+    );
+
+    var $head = $("#exportHeadRow");
+    $head.empty();
+    cols.forEach(function (c) { $head.append("<th class='nowrap'>" + escHtml(c) + "</th>"); });
+
+    var $tb = $("#exportTbody");
+    $tb.empty();
+
+    if (rows.length === 0) {
+      $tb.append("<tr><td colspan='" + cols.length + "' class='text-center text-muted py-4'>目前沒有可匯出的資料</td></tr>");
+      exportModal.show();
+      return;
+    }
+
+    rows.forEach(function (r) {
+      var tr = $("<tr></tr>");
+      cols.forEach(function (c) { tr.append($("<td></td>").text(r[c] || "")); });
+      $tb.append(tr);
+    });
+
+    exportModal.show();
+  }
+
+  function downloadEquipCsv() {
+    var rows = buildEquipExportRows();
+    if (rows.length === 0) return;
+    var camp = getActiveCamp();
+    var filename = "器材清冊_" + safeFileName(camp ? (camp.name || "營隊") : "營隊") + "_" + formatDateTimeForFile(new Date()) + ".csv";
+    var csv = "\uFEFF" + toCsv(rows, equipExportColumns);
+    downloadText(filename, csv, "text/csv;charset=utf-8");
+  }
+
+  function downloadVenueCsv() {
+    var rows = buildVenueExportRows();
+    if (rows.length === 0) return;
+    var camp = getActiveCamp();
+    var filename = "場地清冊_" + safeFileName(camp ? (camp.name || "營隊") : "營隊") + "_" + formatDateTimeForFile(new Date()) + ".csv";
+    var csv = "\uFEFF" + toCsv(rows, venueExportColumns);
+    downloadText(filename, csv, "text/csv;charset=utf-8");
+  }
+
+  function downloadScheduleCsv() {
+    var rows = buildScheduleExportRows();
+    if (rows.length === 0) return;
+    var camp = getActiveCamp();
+    var filename = "日程表_" + safeFileName(camp ? (camp.name || "營隊") : "營隊") + "_" + formatDateTimeForFile(new Date()) + ".csv";
+    var csv = "\uFEFF" + toCsv(rows, scheduleExportColumns);
+    downloadText(filename, csv, "text/csv;charset=utf-8");
+  }
+
+  function downloadOverviewCsv() {
+    var rows = buildOverviewExportRows();
+    if (rows.length === 0) return;
+    var camp = getActiveCamp();
+    var filename = "活動概況表_" + safeFileName(camp ? (camp.name || "營隊") : "營隊") + "_" + formatDateTimeForFile(new Date()) + ".csv";
+    var csv = "\uFEFF" + toCsv(rows, overviewExportColumns);
+    downloadText(filename, csv, "text/csv;charset=utf-8");
+  }
+
+  // ====== state / utils ======
+  function getActiveCamp() {
+    if (!state.activeCampId) return null;
+    return state.camps.find(function (c) { return c.id === state.activeCampId; }) || null;
+  }
+
+  function migrateFlowIfNeeded(s) {
+    var x = Object.assign({}, s);
+    if (x.subName == null && x.item != null) x.subName = x.item;
+    if (x.overview == null && x.desc != null) x.overview = x.desc;
+    delete x.item;
+    delete x.desc;
+    return x;
+  }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(storageKey);
+      if (!raw) return { camps: [], modules: [], activeCampId: "" };
+      var obj = JSON.parse(raw);
+      if (!obj) return { camps: [], modules: [], activeCampId: "" };
+
+      obj.camps = Array.isArray(obj.camps) ? obj.camps : [];
+      obj.modules = Array.isArray(obj.modules) ? obj.modules : [];
+      obj.activeCampId = obj.activeCampId || "";
+
+      obj.camps.forEach(function (c) {
+        if (!Array.isArray(c.flows) && Array.isArray(c.schedules)) c.flows = c.schedules;
+        c.flows = Array.isArray(c.flows) ? c.flows : [];
+
+        c.flows.forEach(function (s) {
+          if ((!s.startTime && !s.endTime) && s.timeRange) {
+            var parts = String(s.timeRange).split("-");
+            if (parts.length === 2) {
+              s.startTime = (parts[0] || "").trim();
+              s.endTime = (parts[1] || "").trim();
+            }
+          }
+          delete s.timeRange;
+
+          if (s.subName == null && s.item != null) s.subName = s.item;
+          if (s.overview == null && s.desc != null) s.overview = s.desc;
+          delete s.item;
+          delete s.desc;
+
+          s.equips = Array.isArray(s.equips) ? s.equips : [];
+        });
+
+        delete c.schedules;
+      });
+
+      obj.modules.forEach(function (m) {
+        if (m.subName == null && m.item != null) m.subName = m.item;
+        if (m.overview == null && m.desc != null) m.overview = m.desc;
+        delete m.item;
+        delete m.desc;
+
+        m.equips = Array.isArray(m.equips) ? m.equips : [];
+      });
+
+      return obj;
+    } catch (e) {
+      return { camps: [], modules: [], activeCampId: "" };
+    }
+  }
+
+  function saveState() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) {} }
+  function newId(prefix) { return (prefix || "x") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function toCsv(rows, cols) {
+    var lines = [];
+    lines.push(cols.map(csvCell).join(","));
+    rows.forEach(function (r) { lines.push(cols.map(function (c) { return csvCell(r[c] || ""); }).join(",")); });
+    return lines.join("\r\n");
+  }
+
+  function csvCell(v) {
+    var s = String(v == null ? "" : v);
+    var needQuote = s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r");
+    s = s.replaceAll('"', '""');
+    return needQuote ? ('"' + s + '"') : s;
+  }
+
+  function downloadText(filename, text, mime) {
+    var blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+  }
+
+  function formatDateTimeForFile(d) {
+    return d.getFullYear()
+      + pad2(d.getMonth() + 1)
+      + pad2(d.getDate())
+      + "_"
+      + pad2(d.getHours())
+      + pad2(d.getMinutes())
+      + pad2(d.getSeconds());
+  }
+
+  function safeFileName(s) { return String(s || "file").replace(/[\\\/:*?"<>|]/g, "_").trim(); }
+
+  function escHtml(s) {
+    return String(s || "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+  }
+  function escAttr(s) { return String(s || "").replaceAll("'", "&#39;").replaceAll('"', "&quot;"); }
+
+  function textToHtmlWithBr(text) {
+    return escHtml(text || "").replaceAll("\n", "<br>");
+  }
+
+  function formatTimeRange(start, end) {
+    start = (start || "").trim();
+    end = (end || "").trim();
+
+    if (start && end) return start + "-" + end;
+    if (start && !end) return start;
+    if (!start && end) return end;
+    return "";
+  }
+
+  // ====== Demo seed ======
+  function seedDemo() {
+    state = { camps: [], modules: [], activeCampId: "" };
+
+    var mA = {
+      id: newId("m"),
+      name: "分站教育",
+      subName: "活動初體驗",
+      content: "\n1.分組說明\n2.活動進行\n3.回收與集合",
+      overview: "分兩組進行活動",
+      owner: "吳宇樺",
+      place: "三樓講堂",
+      equips: [
+        { equipName: "麥克風", spec: "MiPro,\n無線", qty: "1", unit: "支", purpose: "視聽組", source: "" }
+      ]
+    };
+
+    var mFlag = {
+      id: newId("m"),
+      name: "升旗",
+      subName: "",
+      content: "1.升旗典禮開始\n2.主席就位\n3.唱國歌\n4.全體面向國旗\n5.升旗敬禮；禮畢；全體請覆位\n6.晨間講話\n7.禮成",
+      overview:"",
+      owner: "聯隊長",
+      place: "營集合場",
+      equips: []
+    };
+
+    state.modules.push(mA, mFlag);
+
+    var campA = {
+      id: newId("c"),
+      name: "示範營隊A",
+      startDate: "2026-02-06",
+      endDate: "2026-02-09",
+      location: "教育部陽明山童軍露營場",
+      flows: []
+    };
+
+    campA.flows.push({
+      id: newId("s"),
+      date: "2026-02-06",
+      startTime: "08:00",
+      endTime: "08:30",
+      name: mA.name,
+      subName: mA.subName,
+      content: mA.content,
+      overview: mA.overview,
+      owner: mA.owner,
+      place: mA.place,
+      equips: deepCopyEquips(mA.equips)
+    });
+
+    campA.flows.push({
+      id: newId("s"),
+      date: "2026-02-06",
+      startTime: "09:00",
+      endTime: "09:10",
+      name: "闖關活動",
+      subName: "",
+      content: "第一段\n（可多行）",
+      overview: "簡述第一段流程",
+      owner: "吳宇樺",
+      place: "三樓講堂",
+      equips: []
+    });
+    campA.flows.push({
+      id: newId("s"),
+      date: "2026-02-06",
+      startTime: "09:20",
+      endTime: "09:40",
+      name: "闖關活動",
+      subName: "",
+      content: "第二段",
+      overview: "簡述第二段流程",
+      owner: "童紫君",
+      place: "生態中心",
+      equips: []
+    });
+
+    campA.flows.push({
+      id: newId("s"),
+      date: "2026-02-07",
+      startTime: "08:00",
+      endTime: "08:20",
+      name: mFlag.name,
+      subName: mFlag.subName,
+      content: mFlag.content,
+      overview: mFlag.overview,
+      owner: mFlag.owner,
+      place: mFlag.place,
+      equips: deepCopyEquips(mFlag.equips)
+    });
+
+    state.camps.push(campA);
+    state.activeCampId = campA.id;
+  }
+
+})();
+</script>
+</body>
+</html>
